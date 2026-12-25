@@ -27,7 +27,8 @@
 		isOpen: false,
 		isSending: false,
 		messages: [],
-		stagedImage: null
+		stagedImage: null,
+		lastFailed: null
 	};
 
 	var ui = {};
@@ -408,7 +409,7 @@
 		return wrap;
 	}
 
-	function renderMessages(errorText) {
+	function renderMessages(errorText, showRetry) {
 		ui.messages.textContent = '';
 		if (!state.messages.length) {
 			ui.messages.appendChild(buildWelcomeCard());
@@ -439,7 +440,25 @@
 			var errBox = doc.createElement('div');
 			errBox.className = 'mc-ai-error';
 			errBox.setAttribute('role', 'alert');
-			errBox.textContent = errorText;
+			var errMsgSpan = doc.createElement('span');
+			errMsgSpan.className = 'mc-ai-error-text';
+			errMsgSpan.textContent = errorText;
+			errBox.appendChild(errMsgSpan);
+			if (showRetry && state.lastFailed) {
+				var retryBtn = doc.createElement('button');
+				retryBtn.type = 'button';
+				retryBtn.className = 'mc-ai-retry-btn';
+				retryBtn.textContent = 'Retry';
+				retryBtn.addEventListener('click', function () {
+					if (state.isSending || !state.lastFailed) {
+						return;
+					}
+					var prev = state.lastFailed;
+					state.lastFailed = null;
+					sendPrompt(prev.text, prev);
+				});
+				errBox.appendChild(retryBtn);
+			}
 			ui.messages.appendChild(errBox);
 		}
 
@@ -573,37 +592,49 @@
 		return 'Unable to reach MistCulture AI right now. Please check your connection and retry.';
 	}
 
-	function sendPrompt(overrideText) {
+	function sendPrompt(overrideText, retryAttempt) {
 		if (state.isSending) {
 			return;
 		}
-		var rawText = typeof overrideText === 'string' ? overrideText : ui.textarea.value;
+		var isRetry = !!(retryAttempt && typeof retryAttempt === 'object');
+		var rawText = isRetry ? retryAttempt.text : (typeof overrideText === 'string' ? overrideText : ui.textarea.value);
 		var text = String(rawText || '').trim().slice(0, 1500);
-		var img = state.stagedImage;
+		var img = isRetry ? retryAttempt.img : state.stagedImage;
 
 		if (!text && !img) {
 			return;
 		}
 
-		var apiHistory = state.messages.slice(-MAX_HISTORY).map(function (m) {
-			return {
-				role: m.role === 'assistant' ? 'assistant' : 'user',
-				content: String(m.content || '').slice(0, 1200)
-			};
-		});
+		var apiHistory = isRetry && Array.isArray(retryAttempt.apiHistory)
+			? retryAttempt.apiHistory
+			: state.messages.slice(-MAX_HISTORY).map(function (m) {
+				return {
+					role: m.role === 'assistant' ? 'assistant' : 'user',
+					content: String(m.content || '').slice(0, 1200)
+				};
+			});
 
-		state.messages.push({
-			role: 'user',
-			content: text || 'Please analyze this plant photo.',
-			imageDataUrl: img ? img.dataUrl : '',
-			hasImage: !!img
-		});
+		var attempt = {
+			text: text,
+			img: img,
+			apiHistory: apiHistory
+		};
+		state.lastFailed = null;
 
-		if (typeof overrideText !== 'string') {
-			ui.textarea.value = '';
-			autoResizeTextarea();
+		if (!isRetry) {
+			state.messages.push({
+				role: 'user',
+				content: text || 'Please analyze this plant photo.',
+				imageDataUrl: img ? img.dataUrl : '',
+				hasImage: !!img
+			});
+
+			if (typeof overrideText !== 'string') {
+				ui.textarea.value = '';
+				autoResizeTextarea();
+			}
+			clearStagedImage();
 		}
-		clearStagedImage();
 
 		state.isSending = true;
 		updateSendState();
@@ -642,10 +673,12 @@
 			.then(function (res) {
 				state.isSending = false;
 				if (!res.ok || !res.data || !res.data.ok) {
-					renderMessages(friendlyError(res.status, res.data));
+					state.lastFailed = attempt;
+					renderMessages(friendlyError(res.status, res.data), true);
 					updateSendState();
 					return;
 				}
+				state.lastFailed = null;
 				state.messages.push({
 					role: 'assistant',
 					content: String(res.data.reply || ''),
@@ -661,10 +694,11 @@
 			})
 			.catch(function (err) {
 				state.isSending = false;
+				state.lastFailed = attempt;
 				var msg = (err && err.name === 'AbortError')
 					? 'Request timed out. Please try again.'
-					: 'Network error while contacting MistCulture AI. Please retry.';
-				renderMessages(msg);
+					: 'Network error while contacting MistCulture AI. Please check your connection and retry.';
+				renderMessages(msg, true);
 				updateSendState();
 			})
 			.finally(function () {
@@ -733,6 +767,7 @@
 				return;
 			}
 			state.messages = [];
+			state.lastFailed = null;
 			try { window.sessionStorage.removeItem(STORAGE_KEY); } catch (e) {}
 			clearStagedImage();
 			renderMessages('');

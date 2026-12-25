@@ -398,6 +398,11 @@
 
 .mc-ai-error {
   align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
   background: var(--terracotta-soft, #F7EAE4);
   border: 1px solid rgba(168, 75, 49, 0.35);
   color: var(--terracotta-700, #8E3B24);
@@ -405,6 +410,35 @@
   padding: 0.65rem 0.85rem;
   font-size: 0.8rem;
   line-height: 1.45;
+}
+
+.mc-ai-error-text {
+  flex: 1 1 180px;
+}
+
+.mc-ai-retry-btn {
+  appearance: none;
+  flex: none;
+  padding: 0.32rem 0.72rem;
+  border-radius: 9999px;
+  border: 1px solid var(--terracotta-700, #8E3B24);
+  background: var(--white, #FFFFFF);
+  color: var(--terracotta-700, #8E3B24);
+  font-family: var(--font-body, 'Inter', sans-serif);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.mc-ai-retry-btn:hover {
+  background: var(--terracotta-700, #8E3B24);
+  color: var(--white, #FFFFFF);
+}
+
+.mc-ai-retry-btn:focus-visible {
+  outline: 2px solid var(--terracotta-700, #8E3B24);
+  outline-offset: 2px;
 }
 
 .mc-ai-typing {

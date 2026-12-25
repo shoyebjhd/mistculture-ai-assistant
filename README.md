@@ -13,3 +13,4 @@ Standalone, theme-independent WordPress plugin for the **MistCulture AI Agronomy
 
 ## License
 GPLv2 or later — Abdullah Al Shoyeb (`https://mistculture.com/about/`).
+

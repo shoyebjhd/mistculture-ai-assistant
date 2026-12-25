@@ -3,7 +3,7 @@
  * Plugin Name:       MistCulture AI Assistant
  * Plugin URI:        https://mistculture.com/
  * Description:       Standalone theme-independent floating AI Agronomy & Plant Vision Assistant for MistCulture. Lazy-loads UI assets and connects directly to a zero-cost Cloudflare Worker (Vectorize RAG + Gemini free tier + Workers AI fallback).
- * Version:           1.0.0
+ * Version:           1.0.1
  * Requires at least: 6.4
  * Requires PHP:      8.1
  * Author:            Abdullah Al Shoyeb
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'MC_AI_ASSISTANT_VERSION', '1.0.0' );
+define( 'MC_AI_ASSISTANT_VERSION', '1.0.1' );
 define( 'MC_AI_ASSISTANT_PATH', plugin_dir_path( __FILE__ ) );
 define( 'MC_AI_ASSISTANT_URL', plugin_dir_url( __FILE__ ) );
 define( 'MC_AI_ASSISTANT_DEFAULT_ORIGIN', 'https://mistculture-chatbot.mistculture-chatbot-worker.workers.dev' );
