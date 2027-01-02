@@ -167,7 +167,14 @@
 					bareA.href = rawUrl;
 					bareA.target = '_blank';
 					bareA.rel = 'noopener noreferrer';
-					bareA.textContent = rawUrl;
+					var shortLabel = rawUrl;
+					try {
+						var parsedBare = new URL(rawUrl);
+						shortLabel = (parsedBare.pathname && parsedBare.pathname !== '/')
+							? (parsedBare.pathname + parsedBare.search)
+							: parsedBare.hostname;
+					} catch (e) {}
+					bareA.textContent = shortLabel;
 					parent.appendChild(bareA);
 				} else {
 					parent.appendChild(doc.createTextNode(rawUrl));
@@ -205,11 +212,30 @@
 			}
 		}
 
+		function nextNonEmptyLineType(startIdx) {
+			for (var k = startIdx; k < lines.length; k++) {
+				var nextLine = lines[k].trim();
+				if (!nextLine) {
+					continue;
+				}
+				if (/^[-*•]\s+/.test(nextLine)) {
+					return 'ul';
+				}
+				if (/^\d+\.\s+/.test(nextLine)) {
+					return 'ol';
+				}
+				return '';
+			}
+			return '';
+		}
+
 		for (var i = 0; i < lines.length; i++) {
 			var line = lines[i].trim();
 			if (!line) {
 				flushPara();
-				flushList();
+				if (!listEl || nextNonEmptyLineType(i + 1) !== listType) {
+					flushList();
+				}
 				continue;
 			}
 			var hMatch = line.match(/^#{1,4}\s+(.+)$/);
@@ -235,16 +261,20 @@
 				listEl.appendChild(uli);
 				continue;
 			}
-			var olMatch = line.match(/^\d+\.\s+(.+)$/);
+			var olMatch = line.match(/^(\d+)\.\s+(.+)$/);
 			if (olMatch) {
 				flushPara();
+				var itemNum = parseInt(olMatch[1], 10);
 				if (listType !== 'ol') {
 					flushList();
 					listEl = doc.createElement('ol');
+					if (itemNum > 1) {
+						listEl.setAttribute('start', String(itemNum));
+					}
 					listType = 'ol';
 				}
 				var oli = doc.createElement('li');
-				appendInlineNodes(oli, olMatch[1]);
+				appendInlineNodes(oli, olMatch[2]);
 				listEl.appendChild(oli);
 				continue;
 			}
@@ -275,6 +305,16 @@
 		return '';
 	}
 
+	function appendDisclaimerContent(el) {
+		el.appendChild(doc.createTextNode("AI answers can be wrong — verify critical dosing. Photos are sent for analysis only; don't upload faces or personal info. "));
+		var priv = doc.createElement('a');
+		priv.href = 'https://mistculture.com/privacy-policy/';
+		priv.target = '_blank';
+		priv.rel = 'noopener noreferrer';
+		priv.textContent = 'Privacy Policy';
+		el.appendChild(priv);
+	}
+
 	function buildWelcomeCard() {
 		var box = doc.createElement('div');
 		box.className = 'mc-ai-welcome';
@@ -302,9 +342,14 @@
 			})(QUICK_PROMPTS[i]);
 		}
 
+		var welcomeNote = doc.createElement('p');
+		welcomeNote.className = 'mc-ai-welcome-disclaimer';
+		appendDisclaimerContent(welcomeNote);
+
 		box.appendChild(title);
 		box.appendChild(desc);
 		box.appendChild(chips);
+		box.appendChild(welcomeNote);
 		return box;
 	}
 
@@ -370,7 +415,7 @@
 				}
 				var tag = doc.createElement('span');
 				tag.className = 'mc-ai-citation-tag';
-				tag.textContent = citationBadgeLabel(c.sourceType);
+				tag.textContent = '[' + (i + 1) + '] ' + citationBadgeLabel(c.sourceType);
 				var cTitle = doc.createElement('span');
 				cTitle.className = 'mc-ai-citation-title';
 				cTitle.textContent = c.title;
@@ -850,7 +895,7 @@
 		textarea.className = 'mc-ai-textarea';
 		textarea.rows = 1;
 		textarea.maxLength = 1500;
-		textarea.placeholder = 'Ask about EC, pH, VPD, crops, or upload a leaf photo...';
+		textarea.placeholder = 'Ask about EC, pH, VPD…';
 		textarea.setAttribute('aria-label', 'Ask a hydroponics or agriculture question');
 		textarea.addEventListener('input', function () {
 			autoResizeTextarea();
@@ -877,7 +922,7 @@
 
 		var footnote = doc.createElement('div');
 		footnote.className = 'mc-ai-footnote';
-		footnote.textContent = 'Grounded in MistCulture guides, Grow Lab calculators & CEA agronomy references.';
+		appendDisclaimerContent(footnote);
 
 		composer.appendChild(attachPreview);
 		composer.appendChild(inputRow);
