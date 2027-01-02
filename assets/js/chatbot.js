@@ -695,15 +695,33 @@
 			};
 		}
 
-		var controller = typeof AbortController === 'function' ? new AbortController() : null;
-		var timerId = controller ? window.setTimeout(function () { controller.abort(); }, REQUEST_TIMEOUT_MS) : 0;
+		var maxAttempts = 3;
+		function fetchWithBackoff(attemptNum) {
+			var controller = typeof AbortController === 'function' ? new AbortController() : null;
+			var timerId = controller ? window.setTimeout(function () { controller.abort(); }, REQUEST_TIMEOUT_MS) : 0;
+			return fetch(cfg.endpoint, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(bodyObj),
+				signal: controller ? controller.signal : undefined
+			}).then(function (resp) {
+				if (timerId) { window.clearTimeout(timerId); }
+				if ((resp.status === 502 || resp.status === 503 || resp.status === 504) && attemptNum < maxAttempts) {
+					return new Promise(function (resolve) { window.setTimeout(resolve, attemptNum * 600); })
+						.then(function () { return fetchWithBackoff(attemptNum + 1); });
+				}
+				return resp;
+			}, function (err) {
+				if (timerId) { window.clearTimeout(timerId); }
+				if (attemptNum < maxAttempts) {
+					return new Promise(function (resolve) { window.setTimeout(resolve, attemptNum * 600); })
+						.then(function () { return fetchWithBackoff(attemptNum + 1); });
+				}
+				throw err;
+			});
+		}
 
-		fetch(cfg.endpoint, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(bodyObj),
-			signal: controller ? controller.signal : undefined
-		})
+		fetchWithBackoff(1)
 			.then(function (resp) {
 				return resp.json().catch(function () { return null; }).then(function (data) {
 					return { status: resp.status, ok: resp.ok, data: data };
@@ -721,9 +739,6 @@
 				state.messages.push({
 					role: 'assistant',
 					content: String(res.data.reply || ''),
-					provider: res.data.provider || '',
-					model: res.data.model || '',
-					fallbackUsed: !!res.data.fallbackUsed,
 					citations: Array.isArray(res.data.citations) ? res.data.citations : [],
 					followUpQuestions: Array.isArray(res.data.followUpQuestions) ? res.data.followUpQuestions : []
 				});
@@ -734,16 +749,14 @@
 			.catch(function (err) {
 				state.isSending = false;
 				state.lastFailed = attempt;
-				var msg = (err && err.name === 'AbortError')
-					? 'Request timed out. Please try again.'
-					: 'Network error while contacting MistCulture AI. Please check your connection and retry.';
+				var isBn = /[\u0980-\u09FF]/.test(text);
+				var msg = isBn
+					? 'দুঃখিত, সংযোগে সাময়িক সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।'
+					: ((err && err.name === 'AbortError')
+						? 'Request timed out. Please try again.'
+						: 'Network error while contacting MistCulture AI. Please check your connection and retry.');
 				renderMessages(msg, true);
 				updateSendState();
-			})
-			.finally(function () {
-				if (timerId) {
-					window.clearTimeout(timerId);
-				}
 			});
 	}
 
