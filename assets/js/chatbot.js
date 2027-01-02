@@ -731,6 +731,20 @@
 				state.isSending = false;
 				if (!res.ok || !res.data || !res.data.ok) {
 					state.lastFailed = attempt;
+					if (res.status === 503 || res.status === 502 || res.status === 504) {
+						var isBn503 = /[\u0980-\u09FF]/.test(text);
+						state.messages.push({
+							role: 'assistant',
+							content: isBn503
+								? 'দুঃখিত, AI সার্ভার এই মুহূর্তে ব্যস্ত আছে। অনুগ্রহ করে কয়েক সেকেন্ড পরে আবার চেষ্টা করুন, অথবা সরাসরি [MistCulture Grow Lab টুলস](https://mistculture.com/tools/) ব্যবহার করুন।'
+								: 'MistCulture AI is temporarily busy right now. Please try again in a few seconds, or use our free [MistCulture Grow Lab Calculators](https://mistculture.com/tools/).',
+							citations: [{ title: 'MistCulture Grow Lab Tools', url: 'https://mistculture.com/tools/', sourceType: 'tool' }],
+							followUpQuestions: []
+						});
+						renderMessages('', false);
+						updateSendState();
+						return;
+					}
 					renderMessages(friendlyError(res.status, res.data), true);
 					updateSendState();
 					return;
@@ -746,16 +760,19 @@
 				renderMessages('');
 				updateSendState();
 			})
-			.catch(function (err) {
+			.catch(function () {
 				state.isSending = false;
 				state.lastFailed = attempt;
 				var isBn = /[\u0980-\u09FF]/.test(text);
-				var msg = isBn
-					? 'দুঃখিত, সংযোগে সাময়িক সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।'
-					: ((err && err.name === 'AbortError')
-						? 'Request timed out. Please try again.'
-						: 'Network error while contacting MistCulture AI. Please check your connection and retry.');
-				renderMessages(msg, true);
+				state.messages.push({
+					role: 'assistant',
+					content: isBn
+						? 'দুঃখিত, সংযোগে সাময়িক সমস্যা হয়েছে। অনুগ্রহ করে কয়েক সেকেন্ড পরে আবার চেষ্টা করুন, অথবা [MistCulture Grow Lab টুলস](https://mistculture.com/tools/) ব্যবহার করুন।'
+						: 'Connection hiccup while reaching MistCulture AI. Please retry in a moment, or use our free [MistCulture Grow Lab Calculators](https://mistculture.com/tools/).',
+					citations: [{ title: 'MistCulture Grow Lab Tools', url: 'https://mistculture.com/tools/', sourceType: 'tool' }],
+					followUpQuestions: []
+				});
+				renderMessages('', false);
 				updateSendState();
 			});
 	}
