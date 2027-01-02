@@ -295,13 +295,7 @@
 		return 'Agronomy Pack';
 	}
 
-	function providerLabel(msg) {
-		if (msg.provider === 'workers-ai') {
-			return msg.fallbackUsed ? 'Workers AI (Fallback)' : 'Workers AI';
-		}
-		if (msg.provider === 'gemini') {
-			return 'Gemini Agronomy AI';
-		}
+	function providerLabel() {
 		return '';
 	}
 
